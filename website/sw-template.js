@@ -113,6 +113,8 @@ self.addEventListener("message", event => {
     const message = event.data;
     if (message?.type === "job-capability") {
         event.ports[0]?.postMessage(true);
+    } else if (message?.type === "job-enable-update") {
+        event.waitUntil(self.skipWaiting());
     } else if (message?.type === "job-wake") {
         if (typeof message.key === "string" && message.key) temporary = { id: message.id, key: message.key };
         event.waitUntil(runJob());

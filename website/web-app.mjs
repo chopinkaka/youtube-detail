@@ -1042,9 +1042,30 @@ function startPage() {
         if (job.deviceKey) await registerJobSync(target);
     }
 
-    async function queueBackground(key, length, focus, summarize) {
+    async function backgroundRegistration() {
         const registration = await navigator.serviceWorker.getRegistration();
-        if (!await supportsJob(registration?.active)) {
+        if (!registration) return null;
+        if (await supportsJob(registration.active)) return registration;
+        const waiting = registration.waiting;
+        if (!waiting || !await supportsJob(waiting)) return null;
+        // The old worker does not handle jobs, so upgrading it cannot interrupt one.
+        await new Promise(resolve => {
+            const service = navigator.serviceWorker;
+            const finish = () => {
+                clearTimeout(timeout);
+                service.removeEventListener("controllerchange", finish);
+                resolve();
+            };
+            const timeout = setTimeout(finish, 2500);
+            service.addEventListener("controllerchange", finish, { once: true });
+            waiting.postMessage({ type: "job-enable-update" });
+        });
+        return await supportsJob(registration.active) ? registration : null;
+    }
+
+    async function queueBackground(key, length, focus, summarize) {
+        const registration = await backgroundRegistration();
+        if (!registration?.active) {
             throw new Error("백그라운드 기능을 준비 중입니다. 앱을 닫았다가 다시 열고 정리해 주세요.");
         }
         const override = durationInput.value.trim();
