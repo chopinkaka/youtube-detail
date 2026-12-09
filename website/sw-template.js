@@ -1,3 +1,6 @@
+import { advanceJob, readJob, isJobSync, registerJobSync } from "./background-jobs.mjs?v=__JOBS_VERSION__";
+import { analyzeVideo, clipSeconds, estimateDuration, transcribeClip } from "./web-app.mjs?v=__WEB_VERSION__";
+
 const root = new URL("./", self.location.href);
 const cacheName = "videodeepread-shell:" + root.pathname + ":__SHELL_VERSION__";
 const cachePrefix = "videodeepread-shell:" + root.pathname + ":";
@@ -39,4 +42,103 @@ self.addEventListener("fetch", event => {
     } else if (shell.includes(url.href)) {
         event.respondWith((async () => (await (await caches.open(cacheName)).match(request)) || fetch(request))());
     }
+});
+
+let work;
+let temporary;
+let controller;
+let workingId;
+
+async function appWindows() {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    return windows.filter(client => {
+        const url = new URL(client.url);
+        return url.origin === root.origin && url.pathname.startsWith(root.pathname);
+    });
+}
+
+async function publishJobUpdate() {
+    for (const client of await appWindows()) client.postMessage({ type: "job-update" });
+}
+
+function runJob() {
+    if (work) return work;
+    work = (async () => {
+        const job = await readJob();
+        if (!job) return;
+        workingId = job.id;
+        controller = new AbortController();
+        const request = (url, init) => fetch(url, {
+            ...init,
+            signal: AbortSignal.any([init.signal, controller.signal, AbortSignal.timeout(100000)].filter(Boolean)),
+        });
+        const engine = {
+            clipSeconds,
+            estimateDuration: (video, key) => estimateDuration(video, key, request),
+            transcribeClip: (video, key, clip) => transcribeClip(video, key, clip, undefined, request),
+            analyzeVideo: (video, key, length, focus, text) =>
+                analyzeVideo(video, key, length, focus, request, undefined, undefined, text),
+        };
+        const key = temporary?.id === job.id ? temporary.key : undefined;
+        const outcome = await advanceJob(engine, key, () => { void publishJobUpdate(); });
+        if (outcome?.job) {
+            const result = outcome.job;
+            if (temporary?.id === result.id) temporary = null;
+            if (result.notify) {
+                try {
+                    await self.registration.showNotification(
+                        result.stage === "done" ? "영상 작업이 끝났어요" : "영상 작업을 확인해 주세요",
+                        {
+                            body: result.stage === "done" ? "탭해서 결과를 열 수 있어요." : "탭해서 작업 상태를 확인하세요.",
+                            icon: new URL("icon-192.png", root).href,
+                            tag: "videodeepread:" + result.id,
+                            data: { id: result.id },
+                        },
+                    );
+                } catch { /* The browser can revoke notification permission during a job. */ }
+            }
+        } else if (outcome === "continue" || outcome === "paused") {
+            await registerJobSync(self.registration);
+        }
+        await publishJobUpdate();
+    })().finally(() => {
+        work = null;
+        controller = null;
+        workingId = null;
+    });
+    return work;
+}
+
+self.addEventListener("message", event => {
+    const message = event.data;
+    if (message?.type === "job-capability") {
+        event.ports[0]?.postMessage(true);
+    } else if (message?.type === "job-wake") {
+        if (typeof message.key === "string" && message.key) temporary = { id: message.id, key: message.key };
+        event.waitUntil(runJob());
+    } else if (message?.type === "job-canceled") {
+        if (temporary?.id === message.id) temporary = null;
+        if (workingId === message.id) controller?.abort();
+    }
+});
+
+self.addEventListener("sync", event => {
+    if (isJobSync(event.tag)) event.waitUntil(runJob());
+});
+
+self.addEventListener("notificationclick", event => {
+    const id = event.notification.data?.id;
+    if (typeof id !== "string" || !/^[a-f0-9-]{36}$/u.test(id)) return;
+    event.notification.close();
+    event.waitUntil((async () => {
+        const clients = await appWindows();
+        if (clients.length) {
+            await clients[0].focus();
+            clients[0].postMessage({ type: "job-open", id });
+        } else {
+            const url = new URL(root);
+            url.searchParams.set("background", id);
+            await self.clients.openWindow(url.href);
+        }
+    })());
 });

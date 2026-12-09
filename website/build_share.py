@@ -65,7 +65,10 @@ def make_release(cards: Path | None, base_url: str = "", caption_service: str = 
     page = page.replace("__CAPTION_CONNECT__", " " + caption_origin if caption_origin else "")
     caption_meta = f'<meta name="caption-service" content="{caption_service}">' if caption_service else ""
     page = page.replace("__CAPTION_META__", caption_meta)
-    web_script = (KIT / "web-app.mjs").read_bytes()
+    jobs_script = (KIT / "background-jobs.mjs").read_bytes()
+    jobs_version = hashlib.sha256(jobs_script).hexdigest()[:10]
+    jobs_path = f"background-jobs.mjs?v={jobs_version}"
+    web_script = (KIT / "web-app.mjs").read_bytes().replace(b"./background-jobs.mjs", ("./" + jobs_path).encode())
     web_version = hashlib.sha256(web_script).hexdigest()[:10]
     page = page.replace("__WEB_VERSION__", web_version)
     if cards_bytes is None:
@@ -77,9 +80,11 @@ def make_release(cards: Path | None, base_url: str = "", caption_service: str = 
     page = page.replace("__APP_VERSION__", version).replace("__APP_DATE__", released)
     app_shell = {name: (KIT / name).read_bytes() for name in PWA_FILES}
     app_shell.update({"index.html": page.encode("utf-8"), f"web-app.mjs?v={web_version}": web_script})
+    app_shell[jobs_path] = jobs_script
     if cards_bytes is not None:
         app_shell[f"cards.html?v={cards_version}"] = cards_bytes
     worker = (KIT / "sw-template.js").read_text(encoding="utf-8")
+    worker = worker.replace("__JOBS_VERSION__", jobs_version).replace("__WEB_VERSION__", web_version)
     shell_digest = hashlib.sha256(worker.encode("utf-8"))
     for name, content in app_shell.items():
         shell_digest.update(name.encode("utf-8"))
@@ -97,12 +102,13 @@ def make_release(cards: Path | None, base_url: str = "", caption_service: str = 
         if cards_bytes is not None:
             (staging / "cards.html").write_bytes(cards_bytes)
         (staging / "web-app.mjs").write_bytes(web_script)
+        (staging / "background-jobs.mjs").write_bytes(jobs_script)
         (staging / "index.html").write_text(page, encoding="utf-8")
         (staging / "release.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
         for name in PWA_FILES:
             (staging / name).write_bytes(app_shell[name])
         (staging / "sw.js").write_text(worker, encoding="utf-8")
-        for name in ("youtube-detail-windows.zip", "cards.html", "web-app.mjs", "release.json",
+        for name in ("youtube-detail-windows.zip", "cards.html", "web-app.mjs", "background-jobs.mjs", "release.json",
                      *PWA_FILES, "sw.js", "index.html"):
             file = staging / name
             if file.exists():

@@ -43,6 +43,8 @@ button:disabled{opacity:.5;cursor:default}button.secondary{background:#fff;color
 #offline-status{display:block;margin-bottom:8px}
 .result-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
 .result-header>div{display:flex;gap:6px;flex-wrap:wrap}
+.background-work{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding:8px 10px;background:#e9f3eb;border-radius:10px}
+.background-settings{border-top:1px solid var(--line);margin-top:16px;padding-top:8px}.background-settings button{margin-top:8px}
 .result-switch{display:flex;gap:4px;width:fit-content;padding:4px;margin:0 0 16px;border:1px solid var(--line);border-radius:12px;background:#fff}
 .result-switch button{min-width:76px;min-height:44px;border:0;background:transparent;color:var(--muted);font-size:14px;padding:8px 15px}
 .result-switch button[aria-pressed="true"]{background:#e7f0e9;color:var(--green)}
@@ -81,6 +83,10 @@ summary{cursor:pointer;color:var(--green);font-weight:700}
 <main id="workbench">
   <small id="offline-status" class="stamp" role="status" hidden>오프라인</small>
   <p id="status" role="status" aria-live="polite"></p>
+  <div id="background-work" class="background-work" hidden>
+    <small id="background-progress" class="stamp" role="status"></small>
+    <button id="background-cancel" class="secondary compact" type="button">중지</button>
+  </div>
   <section data-panel="home" aria-labelledby="home-title">
     <h1 id="home-title">영상 깊이 읽기</h1>
     <form id="analysis" method="post" autocomplete="off">
@@ -164,6 +170,12 @@ summary{cursor:pointer;color:var(--green);font-weight:700}
       <p id="key-status" class="note" role="status" hidden></p>
       <label class="field"><span>읽을 분량</span><select id="length"><option>간결하게</option><option selected>균형 있게</option><option>자세히</option></select></label>
       <label class="field"><span>더 자세히 볼 내용 (선택)</span><input id="focus" maxlength="300" placeholder="예: 첫 집 마련에 필요한 현금과 대출"></label>
+      <div class="background-settings">
+        <label class="remember"><input id="background-enabled" type="checkbox"> 백그라운드 처리</label>
+        <p class="note">다른 앱을 사용해도 가능한 동안 처리를 이어갑니다. 휴대폰이 작업을 멈추면 앱으로 돌아올 때 이어갑니다.</p>
+        <button id="enable-job-notification" class="secondary compact" type="button">완료 알림 허용</button>
+        <p id="background-notice" class="note" role="status"></p>
+      </div>
       <details class="note">
         <summary>이용 안내</summary>
         <p class="note">노트와 대본은 본인 기기에 저장됩니다. 새 정리와 음성 인식에는 인터넷이 필요합니다. 영상 주소 또는 대본을 Gemini에 보내며, 무료 이용은 Free Tier 프로젝트의 키와 한도에 따릅니다.</p>
