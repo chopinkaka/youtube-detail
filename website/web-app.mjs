@@ -355,19 +355,26 @@ export function noteFileName(note, extension) {
     }
 }
 
-export function noteMarkdown(note, url) {
-    const lines = [`# ${note.title}`, "", note.takeaway, "", `원본 영상: ${url}`, ""];
+function formatNote(note, url, markdown) {
+    const lines = [markdown ? "# " + note.title : note.title, "", note.takeaway, "", "원본 영상: " + url, ""];
     for (const section of note.sections) {
-        lines.push(`## ${section.title}`, "");
+        lines.push(markdown ? "## " + section.title : section.title, "");
         for (const point of section.points) {
-            lines.push(`**${point.heading}**`, "", point.body, "");
-            if (point.time !== null) lines.push(`[영상 ${timeLabel(point.time)}](${url}&t=${point.time}s)`, "");
+            lines.push(markdown ? "**" + point.heading + "**" : point.heading, "", point.body, "");
+            if (point.time !== null) {
+                const label = "영상 " + timeLabel(point.time);
+                const link = url + "&t=" + point.time + "s";
+                lines.push(markdown ? "[" + label + "](" + link + ")" : label + " · " + link, "");
+            }
         }
     }
     if (note.caveat) lines.push(note.caveat, "");
     return lines.join("\n");
 }
 
+export function noteMarkdown(note, url) {
+    return formatNote(note, url, true);
+}
 
 export function noteHtml(note, url) {
     const source = normalizeYouTube(url);
@@ -602,6 +609,9 @@ function startPage() {
 
     function renderResults() {
         byId("empty-results").hidden = Boolean(note);
+        byId("copy-note").hidden = !note;
+        byId("copy-status").hidden = true;
+        byId("copy-text").hidden = true;
         setResultView(resultView);
         const sample = byId("sample");
         if (sample) sample.hidden = Boolean(note);
@@ -665,6 +675,28 @@ function startPage() {
 
     byId("save").onclick = () => exportNote(noteHtml(note, video), "html", "text/html;charset=utf-8");
     byId("save-markdown").onclick = () => exportNote(noteMarkdown(note, video), "md", "text/markdown;charset=utf-8");
+
+    byId("copy-note").onclick = async () => {
+        const selection = note;
+        if (!selection) return;
+        const content = formatNote(selection, video, false).trimEnd();
+        const feedback = byId("copy-status");
+        const copyText = byId("copy-text");
+        try {
+            await navigator.clipboard.writeText(content);
+            if (note !== selection) return;
+            copyText.hidden = true;
+            feedback.textContent = "분석 내용을 복사했습니다.";
+        } catch {
+            if (note !== selection) return;
+            copyText.value = content;
+            copyText.hidden = false;
+            copyText.focus();
+            copyText.select();
+            feedback.textContent = "자동으로 복사하지 못했습니다. 선택된 텍스트를 복사해 주세요.";
+        }
+        feedback.hidden = false;
+    };
 
     const generate = byId("generate-transcript");
     const transcriptStatus = byId("transcript-status");

@@ -45,7 +45,8 @@ button:disabled{opacity:.5;cursor:default}button.secondary{background:#fff;color
 .result-header>div{display:flex;gap:6px;flex-wrap:wrap}
 .background-work{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding:8px 10px;background:#e9f3eb;border-radius:10px}
 .background-settings{border-top:1px solid var(--line);margin-top:16px;padding-top:8px}.background-settings button{margin-top:8px}
-.result-switch{display:flex;gap:4px;width:fit-content;padding:4px;margin:0 0 16px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.result-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.result-switch{display:flex;gap:4px;width:fit-content;padding:4px;border:1px solid var(--line);border-radius:12px;background:#fff}
 .result-switch button{min-width:76px;min-height:44px;border:0;background:transparent;color:var(--muted);font-size:14px;padding:8px 15px}
 .result-switch button[aria-pressed="true"]{background:#e7f0e9;color:var(--green)}
 .takeaway{background:#e9f3eb;padding:14px 16px;border-radius:10px}
@@ -96,10 +97,15 @@ summary{cursor:pointer;color:var(--green);font-weight:700}
     __SAMPLE__
   </section>
   <section id="result" data-panel="results" hidden aria-label="정리">
-    <div class="result-switch" role="group" aria-label="정리 보기 형식">
-      <button type="button" data-result-view="note" aria-controls="note-content" aria-pressed="true">노트</button>
-      <button type="button" data-result-view="card" aria-controls="deck-content" aria-pressed="false">카드</button>
+    <div class="result-toolbar">
+      <div class="result-switch" role="group" aria-label="정리 보기 형식">
+        <button type="button" data-result-view="note" aria-controls="note-content" aria-pressed="true">노트</button>
+        <button type="button" data-result-view="card" aria-controls="deck-content" aria-pressed="false">카드</button>
+      </div>
+      <button type="button" id="copy-note" class="secondary" hidden>분석 복사</button>
     </div>
+    <p id="copy-status" class="note" role="status" hidden></p>
+    <textarea id="copy-text" aria-label="복사할 분석 내용" rows="4" readonly hidden></textarea>
     <p id="empty-results" class="empty">홈에서 영상을 정리하면 여기에 표시됩니다.</p>
     <div id="note-content" class="result" hidden>
       <div class="result-header">
