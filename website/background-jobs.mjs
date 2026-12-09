@@ -58,7 +58,7 @@ const finished = job => job.stage === "done" || job.stage === "error";
 
 export async function advanceJob(engine, suppliedKey, progress) {
     let job = await readJob();
-    if (!job || finished(job)) return "idle";
+    if (!job || job.remote || finished(job)) return "idle";
     const key = job.deviceKey || suppliedKey;
     if (!key) {
         progress();

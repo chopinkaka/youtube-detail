@@ -1,5 +1,5 @@
 import { advanceJob, readJob, isJobSync, registerJobSync } from "./background-jobs.mjs?v=__JOBS_VERSION__";
-import { analyzeVideo, clipSeconds, estimateDuration, transcribeClip } from "./web-app.mjs?v=__WEB_VERSION__";
+import { analyzeVideo, clipSeconds, estimateDuration, transcribeClip } from "./gemini-analysis.mjs?v=__ANALYSIS_VERSION__";
 
 const root = new URL("./", self.location.href);
 const cacheName = "videodeepread-shell:" + root.pathname + ":__SHELL_VERSION__";
@@ -111,7 +111,7 @@ function runJob() {
 
 self.addEventListener("message", event => {
     const message = event.data;
-    if (message?.type === "job-capability") {
+    if (message?.type === "job-capability" || message?.type === "remote-job-capability") {
         event.ports[0]?.postMessage(true);
     } else if (message?.type === "job-enable-update") {
         event.waitUntil(self.skipWaiting());
@@ -126,6 +126,24 @@ self.addEventListener("message", event => {
 
 self.addEventListener("sync", event => {
     if (isJobSync(event.tag)) event.waitUntil(runJob());
+});
+
+self.addEventListener("push", event => {
+    let data;
+    try { data = event.data?.json(); } catch { return; }
+    if (!data || typeof data.id !== "string" || !/^[a-f0-9-]{36}$/u.test(data.id)) return;
+    event.waitUntil((async () => {
+        await self.registration.showNotification(
+            data.failed ? "영상 작업을 확인해 주세요" : "영상 작업이 끝났어요",
+            {
+                body: data.failed ? "탭해서 작업 상태를 확인하세요." : "탭해서 결과를 열 수 있어요.",
+                icon: new URL("icon-192.png", root).href,
+                tag: "videodeepread:" + data.id,
+                data: { id: data.id },
+            },
+        );
+        await publishJobUpdate();
+    })());
 });
 
 self.addEventListener("notificationclick", event => {
